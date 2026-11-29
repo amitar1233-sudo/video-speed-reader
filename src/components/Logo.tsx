@@ -1,8 +1,8 @@
-import { Link } from "react-router-dom";
+import Link from "next/link";
 
 export function Logo() {
   return (
-    <Link to="/" className="flex items-center gap-2 font-bold tracking-tight">
+    <Link href="/" className="flex items-center gap-2 font-bold tracking-tight">
       <span className="grid h-8 w-8 place-items-center rounded-lg bg-gradient-primary text-primary-foreground shadow-glow">
         ▶
       </span>

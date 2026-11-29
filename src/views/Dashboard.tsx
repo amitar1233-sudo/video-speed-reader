@@ -1,25 +1,16 @@
-import { useNavigate } from "react-router-dom";
-import { useQueryClient } from "@tanstack/react-query";
-import { supabase } from "@/integrations/supabase/client";
-import { Logo } from "@/components/Logo";
-import { useAuthUser } from "@/components/RequireAuth";
-import { useHead } from "@/lib/use-head";
+"use client";
 
-export default function Dashboard() {
-  useHead({
-    title: "Dashboard — Video Speed Reader",
-    description: "Your Video Speed Reader dashboard.",
-    noindex: true,
-  });
-  const user = useAuthUser();
-  const navigate = useNavigate();
-  const queryClient = useQueryClient();
+import { useRouter } from "next/navigation";
+import { createClient } from "@/lib/supabase/client";
+import { Logo } from "@/components/Logo";
+
+export default function Dashboard({ email }: { email: string }) {
+  const router = useRouter();
 
   async function signOut() {
-    await queryClient.cancelQueries();
-    queryClient.clear();
-    await supabase.auth.signOut();
-    navigate("/auth", { replace: true });
+    await createClient().auth.signOut();
+    router.replace("/auth");
+    router.refresh();
   }
 
   return (
@@ -38,7 +29,7 @@ export default function Dashboard() {
       </header>
       <main className="relative z-10 mx-auto max-w-3xl px-6 py-24 text-center">
         <h1 className="break-words text-4xl font-bold sm:text-5xl">
-          Hi <span className="text-gradient">{user.email}</span>
+          Hi <span className="text-gradient">{email}</span>
         </h1>
         <div className="mt-10 rounded-2xl border border-dashed border-primary/40 bg-card/80 p-10 shadow-soft">
           <p className="text-lg text-muted-foreground">

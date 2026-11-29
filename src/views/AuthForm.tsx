@@ -1,19 +1,18 @@
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
+"use client";
+
+import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useState, type FormEvent } from "react";
-import { supabase } from "@/integrations/supabase/client";
+import { createClient } from "@/lib/supabase/client";
 import { Logo } from "@/components/Logo";
-import { useHead } from "@/lib/use-head";
 
 type Mode = "signin" | "signup";
 
-export default function AuthPage() {
-  useHead({
-    title: "Sign in — Video Speed Reader",
-    description: "Sign in or create your Video Speed Reader account.",
-  });
-  const [searchParams] = useSearchParams();
+export default function AuthForm() {
+  const searchParams = useSearchParams();
+  const supabase = createClient();
   const mode: Mode = searchParams.get("mode") === "signup" ? "signup" : "signin";
-  const navigate = useNavigate();
+  const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -41,7 +40,8 @@ export default function AuthPage() {
         const { error } = await supabase.auth.signInWithPassword({ email, password });
         if (error) throw error;
       }
-      navigate("/app", { replace: true });
+      router.replace("/app");
+      router.refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Something went wrong");
     } finally {
@@ -99,7 +99,7 @@ export default function AuthPage() {
           <p className="mt-6 text-center text-sm text-muted-foreground">
             {isSignup ? "Already have an account? " : "No account yet? "}
             <Link
-              to={isSignup ? "/auth" : "/auth?mode=signup"}
+              href={isSignup ? "/auth" : "/auth?mode=signup"}
               className="font-medium text-primary-glow hover:underline"
             >
               {isSignup ? "Sign in" : "Sign up"}

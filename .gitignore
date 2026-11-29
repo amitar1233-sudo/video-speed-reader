@@ -23,3 +23,8 @@ dist
 *.njsproj
 *.sln
 *.sw?
+.env
+
+# Next.js
+.next
+next-env.d.ts

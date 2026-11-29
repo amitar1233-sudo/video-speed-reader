@@ -1,8 +1,9 @@
-import { Link } from "react-router-dom";
+"use client";
+
+import Link from "next/link";
 import type { ReactNode } from "react";
 import { Logo } from "@/components/Logo";
 import { useFadeIn } from "@/hooks/use-fade-in";
-import { useHead } from "@/lib/use-head";
 
 const features = [
   { icon: "🎯", title: "高準確度逐字稿", en: "High-accuracy transcripts", body: "Powered by OpenAI Whisper, supports Chinese and English." },
@@ -19,19 +20,14 @@ function FadeIn({ children, delay = 0, className = "" }: { children: ReactNode; 
   );
 }
 
-export default function Index() {
-  useHead({
-    title: "Video Speed Reader — 三分鐘拿到影片逐字稿",
-    description: "上傳影片，三分鐘內拿到逐字稿。Upload your video, get a clean transcript in three minutes.",
-    twitterCard: "summary_large_image",
-  });
+export default function Landing() {
   return (
     <div className="relative min-h-screen overflow-hidden bg-background text-foreground">
       <div className="pointer-events-none absolute inset-0 bg-glow" aria-hidden />
       <header className="relative z-10 mx-auto flex max-w-6xl items-center justify-between px-6 py-5">
         <Logo />
         <Link
-          to="/auth"
+          href="/auth"
           className="rounded-full bg-gradient-primary px-5 py-2 text-sm font-semibold text-primary-foreground shadow-glow transition-transform hover:scale-105"
         >
           Sign in / 登入
@@ -53,7 +49,7 @@ export default function Index() {
             </p>
             <div className="mt-10">
               <Link
-                to="/auth?mode=signup"
+                href="/auth?mode=signup"
                 className="inline-flex rounded-full bg-gradient-primary px-8 py-3 font-semibold text-primary-foreground shadow-glow transition-transform hover:scale-105"
               >
                 Get started free
