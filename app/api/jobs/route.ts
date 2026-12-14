@@ -19,6 +19,11 @@ export async function POST(req: Request) {
   }
 
   const body = await req.json().catch(() => ({}));
+  // Pasted URLs often carry a leading/trailing space, which the worker would
+  // otherwise treat as a local file path.
+  if (typeof body.video_source_url === "string") {
+    body.video_source_url = body.video_source_url.trim();
+  }
   if (!body.video_source_url) {
     return NextResponse.json({ error: "video_source_url required" }, { status: 400 });
   }

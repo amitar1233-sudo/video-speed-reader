@@ -20,6 +20,7 @@ type Job = {
   created_at: string;
   video_source_url: string;
   status: "pending" | "downloading" | "transcribe" | "done";
+  current_session: { summary: string | null } | null;
 };
 
 const badge: Record<Job["status"], string> = {
@@ -51,14 +52,19 @@ export default async function Page() {
   } = await supabase.auth.getUser();
   if (!user) redirect("/sign-in");
 
-  // RLS ("users read own jobs") already limits this to the signed-in user.
+  // RLS ("users read own jobs" / "users read own sessions") already limits this
+  // to the signed-in user. The summary lives on the job's current session.
   const { data: jobs } = await supabase
     .from("jobs")
-    .select("id, created_at, video_source_url, status")
+    .select(
+      "id, created_at, video_source_url, status, current_session:job_sessions!fk_current_session(summary)",
+    )
     .eq("user_id", user.id)
     .order("created_at", { ascending: false })
     .limit(20);
-  const rows = (jobs ?? []) as Job[];
+  // current_session is a many-to-one embed (jobs.current_session_id), so PostgREST
+  // returns a single object; the untyped client infers an array, hence the cast.
+  const rows = (jobs ?? []) as unknown as Job[];
 
   return (
     <div className="relative min-h-screen bg-background text-foreground">
@@ -90,7 +96,8 @@ export default async function Page() {
                     <th className="py-2 pr-4 font-medium">Created</th>
                     <th className="py-2 pr-4 font-medium">URL</th>
                     <th className="py-2 pr-4 font-medium">Status</th>
-                    <th className="py-2 font-medium">Transcript</th>
+                    <th className="py-2 pr-4 font-medium">Transcript</th>
+                    <th className="py-2 font-medium">Summary</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -105,7 +112,7 @@ export default async function Page() {
                           {job.status}
                         </span>
                       </td>
-                      <td className="py-3">
+                      <td className="py-3 pr-4">
                         {job.status === "done" ? (
                           <a
                             href={`/api/jobs/${job.id}/transcript`}
@@ -114,6 +121,26 @@ export default async function Page() {
                           >
                             <span aria-hidden>⬇</span>.txt
                           </a>
+                        ) : (
+                          <span className="text-muted-foreground">—</span>
+                        )}
+                      </td>
+                      <td className="min-w-[16rem] py-3 align-top">
+                        {job.current_session?.summary ? (
+                          <details className="group">
+                            <summary className="cursor-pointer list-none [&::-webkit-details-marker]:hidden">
+                              <span className="text-muted-foreground group-open:hidden">
+                                {truncate(job.current_session.summary.replace(/\s+/g, " "), 60)}
+                                <span className="ml-1 font-medium text-primary-glow">more</span>
+                              </span>
+                              <span className="hidden font-medium text-primary-glow group-open:inline">
+                                less
+                              </span>
+                            </summary>
+                            <p className="mt-1 whitespace-pre-line leading-relaxed">
+                              {job.current_session.summary}
+                            </p>
+                          </details>
                         ) : (
                           <span className="text-muted-foreground">—</span>
                         )}

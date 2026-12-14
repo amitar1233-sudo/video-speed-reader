@@ -1,6 +1,7 @@
 """
 M1 worker: processes one job, downloads the video, runs Whisper,
-writes TXT back to job_sessions.subtitle_txt_content.
+writes TXT back to job_sessions.subtitle_txt_content, then asks the OpenAI
+chat API for a short summary and writes it to job_sessions.summary.
 
 Started by distributor.py (one Popen per pending job). Reads JOB_ID from env.
 Reads OPENAI_API_KEY / SUPABASE_URL / SUPABASE_SECRET_KEY from AWS Secrets
@@ -126,6 +127,44 @@ def transcribe_chunk(chunk_path: Path, language: str) -> str:
         )
 
 
+SUMMARY_MODEL = os.environ.get("SUMMARY_MODEL", "gpt-5.4-mini")
+# Keep the prompt well inside the model's context window; long videos get
+# summarised from their first ~120k characters.
+SUMMARY_MAX_INPUT_CHARS = 120_000
+
+_SUMMARY_LANG = {
+    "zh": "Traditional Chinese (繁體中文)",
+    "en": "English",
+    "ja": "Japanese",
+}
+
+
+def summarize(transcript: str, language: str, topic: str | None) -> str:
+    """Ask the OpenAI chat API for a short summary of the transcript."""
+    out_lang = _SUMMARY_LANG.get(language, "the same language as the transcript")
+    topic_line = f"The video's topic, as given by the user: {topic}\n" if topic else ""
+    resp = openai_client.chat.completions.create(
+        model=SUMMARY_MODEL,
+        messages=[
+            {
+                "role": "system",
+                "content": (
+                    "You summarise video transcripts so a reader can grasp the video "
+                    "in under a minute. Write in " + out_lang + ". Start with one "
+                    "sentence saying what the video is about, then 3-5 short bullet "
+                    "points with the key points. Plain text only, no markdown headings. "
+                    "Only use what is in the transcript."
+                ),
+            },
+            {
+                "role": "user",
+                "content": topic_line + "Transcript:\n" + transcript[:SUMMARY_MAX_INPUT_CHARS],
+            },
+        ],
+    )
+    return (resp.choices[0].message.content or "").strip()
+
+
 def main() -> None:
     job_id = os.environ["JOB_ID"]
     job = get_job(job_id)
@@ -136,7 +175,7 @@ def main() -> None:
 
     with tempfile.TemporaryDirectory() as tmp:
         tmp_path = Path(tmp)
-        video = download_video(job["video_source_url"], tmp_path)
+        video = download_video(job["video_source_url"].strip(), tmp_path)
         mp3 = to_mp3(video, tmp_path)
 
         update_job(job_id, status="transcribe")
@@ -148,6 +187,15 @@ def main() -> None:
         )
 
         update_session(session_id, subtitle_txt_content=full_text)
+
+        # Summary is a bonus: if it fails, the job still finishes with its transcript.
+        try:
+            summary = summarize(full_text, job["language"], job.get("topic"))
+            update_session(session_id, summary=summary)
+            print(f"[{job_id}] summary — {len(summary)} chars", flush=True)
+        except Exception as e:  # noqa: BLE001
+            print(f"[{job_id}] summary failed: {e!r}", flush=True)
+
         update_job(job_id, status="done")
 
     print(f"[{job_id}] done — {len(full_text)} chars", flush=True)
