@@ -125,22 +125,15 @@ export default async function Page() {
                           <span className="text-muted-foreground">—</span>
                         )}
                       </td>
-                      <td className="min-w-[16rem] py-3 align-top">
-                        {job.current_session?.summary ? (
-                          <details className="group">
-                            <summary className="cursor-pointer list-none [&::-webkit-details-marker]:hidden">
-                              <span className="text-muted-foreground group-open:hidden">
-                                {truncate(job.current_session.summary.replace(/\s+/g, " "), 60)}
-                                <span className="ml-1 font-medium text-primary-glow">more</span>
-                              </span>
-                              <span className="hidden font-medium text-primary-glow group-open:inline">
-                                less
-                              </span>
-                            </summary>
-                            <p className="mt-1 whitespace-pre-line leading-relaxed">
-                              {job.current_session.summary}
-                            </p>
-                          </details>
+                      <td className="py-3">
+                        {job.status === "done" && job.current_session?.summary ? (
+                          <a
+                            href={`/api/jobs/${job.id}/summary`}
+                            download={`summary-${job.id.slice(0, 8)}.txt`}
+                            className="inline-flex items-center gap-1 font-medium text-primary-glow hover:underline"
+                          >
+                            <span aria-hidden>⬇</span>.txt
+                          </a>
                         ) : (
                           <span className="text-muted-foreground">—</span>
                         )}
