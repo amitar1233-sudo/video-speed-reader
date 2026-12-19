@@ -29,7 +29,7 @@ export default async function SuccessPage() {
   return (
     <div className="relative min-h-screen bg-background text-foreground">
       <div className="pointer-events-none absolute inset-0 bg-glow" aria-hidden />
-      <AppHeader links={[{ href: "/upload", label: "Upload / 上傳" }]} />
+      <AppHeader current="credits" />
       <RefreshBalance />
       <main className="relative z-10 mx-auto max-w-2xl px-6 py-24 text-center">
         <h1 className="text-3xl font-bold">Thanks! / 付款完成</h1>

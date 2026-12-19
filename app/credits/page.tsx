@@ -57,12 +57,7 @@ export default async function CreditsPage() {
   return (
     <div className="relative min-h-screen bg-background text-foreground">
       <div className="pointer-events-none absolute inset-0 bg-glow" aria-hidden />
-      <AppHeader
-        links={[
-          { href: "/app", label: "Dashboard" },
-          { href: "/upload", label: "Upload / 上傳" },
-        ]}
-      />
+      <AppHeader current="credits" />
 
       <main className="relative z-10 mx-auto max-w-4xl space-y-10 px-6 py-14">
         <section className="rounded-2xl border border-border bg-card/90 p-6 shadow-soft backdrop-blur">

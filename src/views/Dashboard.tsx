@@ -5,7 +5,7 @@ export default function Dashboard({ email }: { email: string }) {
   return (
     <div className="relative min-h-screen bg-background text-foreground">
       <div className="pointer-events-none absolute inset-0 bg-glow" aria-hidden />
-      <AppHeader links={[{ href: "/upload", label: "Upload / 上傳" }]} />
+      <AppHeader current="dashboard" />
       <main className="relative z-10 mx-auto max-w-3xl px-6 py-24 text-center">
         <h1 className="break-words text-4xl font-bold sm:text-5xl">
           Hi <span className="text-gradient">{email}</span>
