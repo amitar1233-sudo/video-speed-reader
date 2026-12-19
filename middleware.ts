@@ -30,6 +30,8 @@ export async function middleware(request: NextRequest) {
   return response;
 }
 
+// api/stripe/webhook is excluded: Stripe calls it with no cookie, and the
+// signature check needs the untouched request body.
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|robots.txt).*)"],
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|robots.txt|api/stripe/webhook).*)"],
 };

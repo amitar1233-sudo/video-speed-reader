@@ -1,7 +1,12 @@
 """
-M1 worker: processes one job, downloads the video, runs Whisper,
+M1/M2 worker: processes one job, downloads the video, runs Whisper,
 writes TXT back to job_sessions.subtitle_txt_content, then asks the OpenAI
 chat API for a short summary and writes it to job_sessions.summary.
+
+M2 credits: 1 credit per started minute of video. Before Whisper the worker
+compares the video length to profiles.credits_balance; if it is short, the
+job ends as 'insufficient_credits' with no Whisper call. Credits are only
+deducted when the job reaches 'done'.
 
 Started by distributor.py (one Popen per pending job). Reads JOB_ID from env.
 Reads OPENAI_API_KEY / SUPABASE_URL / SUPABASE_SECRET_KEY from AWS Secrets
@@ -139,6 +144,57 @@ _SUMMARY_LANG = {
 }
 
 
+def probe_minutes_cheap(url: str) -> int | None:
+    """Video length in minutes (rounded up) WITHOUT downloading, via yt-dlp.
+
+    Returns None when the source exposes no duration (yt-dlp prints 'NA', e.g.
+    for direct CloudFront/S3 mp4 URLs) — then we measure after download.
+    """
+    if not url.startswith(("http://", "https://")):
+        return None
+    try:
+        out = subprocess.run(
+            ["yt-dlp", "--print", "duration", "--no-warnings", url],
+            check=True, capture_output=True, text=True, timeout=30,
+        ).stdout.strip()
+        seconds = float(out)
+    except (subprocess.SubprocessError, ValueError):
+        return None
+    return max(1, math.ceil(seconds / 60))  # a started minute costs a full credit
+
+
+def get_balance(user_id: str) -> float:
+    row = db.table("profiles").select("credits_balance").eq("id", user_id).single().execute().data
+    return float(row["credits_balance"])
+
+
+def block_insufficient(job: dict, minutes: int, balance: float) -> None:
+    """Terminal state: not enough credits. No Whisper call, nothing deducted."""
+    update_job(job["id"], status="insufficient_credits")
+    db.table("credit_transactions").insert({
+        "user_id": job["user_id"],
+        "amount": 0,
+        "type": "deduction",
+        "description": f"Insufficient credits: video is {minutes} min, you have {int(balance)}",
+        "job_id": job["id"],
+    }).execute()
+    print(f"[{job['id']}] insufficient credits — {minutes} min vs balance {balance}", flush=True)
+
+
+def deduct_credits(job: dict, minutes: int) -> None:
+    """Ledger row first (source of truth), then the derived balance."""
+    db.table("credit_transactions").insert({
+        "user_id": job["user_id"],
+        "amount": -minutes,
+        "type": "deduction",
+        "description": f"Transcribed {minutes} min video",
+        "job_id": job["id"],
+    }).execute()
+    new_balance = max(0.0, get_balance(job["user_id"]) - minutes)
+    db.table("profiles").update({"credits_balance": new_balance}).eq("id", job["user_id"]).execute()
+    print(f"[{job['id']}] deducted {minutes} credit(s), balance now {new_balance}", flush=True)
+
+
 def summarize(transcript: str, language: str, topic: str | None) -> str:
     """Ask the OpenAI chat API for a short summary of the transcript."""
     out_lang = _SUMMARY_LANG.get(language, "the same language as the transcript")
@@ -170,13 +226,32 @@ def main() -> None:
     job = get_job(job_id)
     session_id = job["current_session_id"]
 
+    # Claim the job first so a crash below can't make the distributor respawn it.
     update_job(job_id, status="downloading")
-    print(f"[{job_id}] downloading {job['video_source_url']}", flush=True)
+    url = job["video_source_url"].strip()
+
+    # M2 credit check, cheap path: duration from the manifest, no download.
+    balance = get_balance(job["user_id"])
+    minutes = probe_minutes_cheap(url)
+    print(f"[{job_id}] duration probe: {minutes} min, balance {balance}", flush=True)
+    if minutes is not None and minutes > balance:
+        block_insufficient(job, minutes, balance)
+        return
+
+    print(f"[{job_id}] downloading {url}", flush=True)
 
     with tempfile.TemporaryDirectory() as tmp:
         tmp_path = Path(tmp)
-        video = download_video(job["video_source_url"].strip(), tmp_path)
+        video = download_video(url, tmp_path)
         mp3 = to_mp3(video, tmp_path)
+
+        # No duration in the manifest: measure the downloaded audio instead.
+        if minutes is None:
+            minutes = max(1, math.ceil(get_duration_seconds(mp3) / 60))
+            print(f"[{job_id}] ffprobe duration: {minutes} min", flush=True)
+            if minutes > balance:
+                block_insufficient(job, minutes, balance)
+                return
 
         update_job(job_id, status="transcribe")
         chunks = split_chunks(mp3, tmp_path)
@@ -196,6 +271,7 @@ def main() -> None:
         except Exception as e:  # noqa: BLE001
             print(f"[{job_id}] summary failed: {e!r}", flush=True)
 
+        deduct_credits(job, minutes)
         update_job(job_id, status="done")
 
     print(f"[{job_id}] done — {len(full_text)} chars", flush=True)

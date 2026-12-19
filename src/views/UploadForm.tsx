@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 
@@ -12,11 +13,13 @@ export default function UploadForm() {
   const [topic, setTopic] = useState("");
   const [language, setLanguage] = useState("zh");
   const [error, setError] = useState<string | null>(null);
+  const [noCredits, setNoCredits] = useState(false);
   const [loading, setLoading] = useState(false);
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
     setError(null);
+    setNoCredits(false);
     setLoading(true);
     try {
       const res = await fetch("/api/jobs", {
@@ -25,6 +28,10 @@ export default function UploadForm() {
         body: JSON.stringify({ video_source_url: url, topic: topic || null, language }),
       });
       const body = await res.json().catch(() => ({}));
+      if (res.status === 402) {
+        setNoCredits(true);
+        return;
+      }
       if (!res.ok) throw new Error(body.error ?? `Request failed (${res.status})`);
       setUrl("");
       setTopic("");
@@ -70,6 +77,14 @@ export default function UploadForm() {
           <option value="ja">ja — 日本語</option>
         </select>
       </label>
+      {noCredits && (
+        <p className="text-sm text-destructive">
+          You don&apos;t have enough credits / 點數不足 —{" "}
+          <Link href="/credits" className="font-semibold underline">
+            Buy credits / 購買點數
+          </Link>
+        </p>
+      )}
       {error && <p className="text-sm text-destructive">{error}</p>}
       <button
         type="submit"

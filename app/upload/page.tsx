@@ -1,9 +1,7 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { Logo } from "@/components/Logo";
-import { SignOutButton } from "@/components/SignOutButton";
+import { AppHeader } from "@/components/AppHeader";
 import UploadForm from "@/views/UploadForm";
 
 export const metadata: Metadata = {
@@ -19,7 +17,7 @@ type Job = {
   id: string;
   created_at: string;
   video_source_url: string;
-  status: "pending" | "downloading" | "transcribe" | "done";
+  status: "pending" | "downloading" | "transcribe" | "done" | "insufficient_credits";
   current_session: { summary: string | null } | null;
 };
 
@@ -28,6 +26,7 @@ const badge: Record<Job["status"], string> = {
   downloading: "bg-muted text-muted-foreground",
   transcribe: "bg-secondary text-secondary-foreground",
   done: "bg-[oklch(0.9_0.07_150)] text-[oklch(0.35_0.08_150)]",
+  insufficient_credits: "bg-destructive/15 text-destructive",
 };
 
 function relativeTime(iso: string) {
@@ -69,17 +68,7 @@ export default async function Page() {
   return (
     <div className="relative min-h-screen bg-background text-foreground">
       <div className="pointer-events-none absolute inset-0 bg-glow" aria-hidden />
-      <header className="relative z-10 border-b border-border bg-card/40 backdrop-blur">
-        <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-4">
-          <Logo />
-          <nav className="flex items-center gap-3">
-            <Link href="/app" className="text-sm font-medium hover:text-primary">
-              Dashboard
-            </Link>
-            <SignOutButton />
-          </nav>
-        </div>
-      </header>
+      <AppHeader links={[{ href: "/app", label: "Dashboard" }]} />
 
       <main className="relative z-10 mx-auto max-w-4xl space-y-10 px-6 py-14">
         <section className="rounded-2xl border border-border bg-card/90 p-6 shadow-soft backdrop-blur">
@@ -109,8 +98,13 @@ export default async function Page() {
                       </td>
                       <td className="py-3 pr-4">
                         <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${badge[job.status]}`}>
-                          {job.status}
+                          {job.status === "insufficient_credits" ? "not enough credits" : job.status}
                         </span>
+                        {job.status === "insufficient_credits" && (
+                          <a href="/credits" className="ml-2 text-xs font-medium text-primary hover:underline">
+                            Buy credits
+                          </a>
+                        )}
                       </td>
                       <td className="py-3 pr-4">
                         {job.status === "done" ? (

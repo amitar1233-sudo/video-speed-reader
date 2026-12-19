@@ -1,22 +1,11 @@
 import Link from "next/link";
-import { Logo } from "@/components/Logo";
-import { SignOutButton } from "@/components/SignOutButton";
+import { AppHeader } from "@/components/AppHeader";
 
 export default function Dashboard({ email }: { email: string }) {
   return (
     <div className="relative min-h-screen bg-background text-foreground">
       <div className="pointer-events-none absolute inset-0 bg-glow" aria-hidden />
-      <header className="relative z-10 border-b border-border bg-card/40 backdrop-blur">
-        <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-4">
-          <Logo />
-          <nav className="flex items-center gap-3">
-            <Link href="/upload" className="text-sm font-medium hover:text-primary">
-              Upload / 上傳
-            </Link>
-            <SignOutButton />
-          </nav>
-        </div>
-      </header>
+      <AppHeader links={[{ href: "/upload", label: "Upload / 上傳" }]} />
       <main className="relative z-10 mx-auto max-w-3xl px-6 py-24 text-center">
         <h1 className="break-words text-4xl font-bold sm:text-5xl">
           Hi <span className="text-gradient">{email}</span>
