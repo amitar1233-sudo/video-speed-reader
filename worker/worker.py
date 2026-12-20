@@ -8,10 +8,11 @@ compares the video length to profiles.credits_balance; if it is short, the
 job ends as 'insufficient_credits' with no Whisper call. Credits are only
 deducted when the job reaches 'done'.
 
-Started by distributor.py (one Popen per pending job). Reads JOB_ID from env.
-Reads OPENAI_API_KEY / SUPABASE_URL / SUPABASE_SECRET_KEY from AWS Secrets
-Manager — the EC2's IAM instance profile grants `secretsmanager:GetSecretValue`
-on exactly those secret names, so no credentials ever live on disk.
+Started by distributor.py (M1, one Popen per pending job) or as a Fargate task
+launched by the Lambda distributor (M4). Reads JOB_ID from env.
+Credentials (OPENAI_API_KEY / SUPABASE_URL / SUPABASE_SECRET_KEY): on Fargate
+they arrive as env vars from the RunTask override; on the EC2 they come from
+AWS Secrets Manager via the instance profile. Never from a file on disk.
 """
 import math
 import os
@@ -30,8 +31,19 @@ def _get_secret(client, name: str) -> str:
     return client.get_secret_value(SecretId=name)["SecretString"]
 
 
+_SECRET_KEYS = ("OPENAI_API_KEY", "SUPABASE_URL", "SUPABASE_SECRET_KEY")
+
+
 def _load_secrets() -> dict[str, str]:
-    """Pull the three M1 secrets from AWS Secrets Manager."""
+    """Env first, Secrets Manager second.
+
+    M4 / Fargate: the Lambda distributor passes all three as env vars in the
+    RunTask override, and the task role has no Secrets Manager access.
+    M1 / EC2: env is empty, so fall back to Secrets Manager via the instance
+    profile. The same image/code runs in both places.
+    """
+    if all(os.environ.get(k) for k in _SECRET_KEYS):
+        return {k: os.environ[k] for k in _SECRET_KEYS}
     sm = boto3.client("secretsmanager")
     return {
         "OPENAI_API_KEY": _get_secret(sm, "openai-api-key"),
